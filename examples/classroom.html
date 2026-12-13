@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seating 28 kids so friends sit together</title>
+<meta name="claude:search" content="An animated seating planner that shows a computer arranging people on a grid so that friends and families end up close together. Viewers press play to watch a random arrangement settle into groups, hover a person to see their friends, and swap people themselves to try to beat the computer. It explains chip cell placement with a classroom or campsite analogy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f0,#16140f);--ink:light-dark(#22201b,#f1ece2);--soft:light-dark(#6b6457,#b5ad9e);--card:light-dark(#ffffff,#221f19);--line:light-dark(#e6dccb,#3a352b);--head:#24463a;--accent:#e8553e;--floor:#ead7b5;--desk:#b98a55;--board:#2c5345}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body.camping{--bg:light-dark(#f2f6ec,#0f1510);--line:light-dark(#d6e2c8,#2b3a2b);--head:#1f3d2b;--accent:#f28c28;--floor:#8fbf5a;--board:#4a9fd4}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.inner{max-width:1240px;margin:0 auto}
+header{background:var(--head);color:#f4f1e8}
+header h1{font-size:clamp(30px,4.4vw,50px)}
+header p{margin:.5em 0 0;max-width:62ch;color:#d9e4dc;font-size:17px}
+.stage{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.stage{grid-template-columns:minmax(0,1fr) 330px}}
+#board{position:relative;width:100%;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px #0003;touch-action:manipulation}
+#board>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#links{pointer-events:none}
+#links path{fill:none;stroke-linecap:round;opacity:.45;transition:opacity .2s}
+#links.focus path{opacity:.06}#links.focus path.on{opacity:1}
+.seat{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;cursor:pointer;border:0;padding:0;background:none;color:inherit;font:inherit;will-change:transform}
+.seat svg{display:block;width:100%;height:auto;overflow:visible}
+.seat span{font-weight:700;line-height:1.1;white-space:nowrap;color:#1d1b16;background:#fffd;padding:0 .3em;border-radius:5px;margin-top:-6%;max-width:140%;overflow:hidden;text-overflow:ellipsis}
+.seat.sel svg{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 6px var(--accent))}
+.seat:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+button.b{min-height:44px;padding:0 18px;border-radius:22px;border:2px solid var(--head);background:var(--card);color:var(--ink);font:700 16px Nunito,system-ui,sans-serif;cursor:pointer}
+button.b.main{background:var(--accent);border-color:var(--accent);color:#fff}
+button.b:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#t{flex:1 1 200px;accent-color:var(--accent);height:44px}
+#stage{flex:1 1 100%;color:var(--soft);margin:0;font-size:16px}
+#stage b{color:var(--ink)}
+aside{display:flex;flex-direction:column;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.big{font:600 clamp(40px,6vw,56px)/1 Fredoka,Nunito,sans-serif;color:var(--accent)}
+.lab{color:var(--soft);font-size:15px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:14px;margin-top:6px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--line)}
+.bar i b{display:block;height:100%;border-radius:6px;background:var(--soft);transition:width .2s}
+.bar.now i b{background:var(--accent)}.bar.pc i b{background:var(--head)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+#moods{display:flex;gap:14px;flex-wrap:wrap}
+#moods div{display:flex;align-items:center;gap:6px;font:600 22px Fredoka,Nunito,sans-serif}
+#moods svg{width:30px;height:30px}
+#detail h3{font-size:22px}#detail ul{margin:.4em 0 0;padding-left:1.1em}#detail li{margin:.15em 0}
+#msg{margin:0;font-weight:700}
+.explain{border-top:1px solid var(--line)}
+.explain h2{font-size:clamp(26px,3.4vw,38px);margin-bottom:14px}
+.steps{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-bottom:36px}
+.steps h3{font-size:20px;margin-bottom:6px}.steps p{margin:0}
+.map{display:grid;gap:10px}
+.map div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;font-size:17px}
+.map div span:nth-child(2){color:var(--accent);font-weight:700}
+.map div span:last-child{font-weight:700}
+.note{color:var(--soft);font-size:14px;margin-top:24px}
+@media(prefers-reduced-motion:reduce){#links path,.bar i b{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="inner"><h1 id="title">Seating 28 kids so friends sit together</h1><p id="lede"></p></div></header>
+<main class="band"><div class="inner stage">
+  <section>
+    <div id="board"><svg id="bg" aria-hidden="true"></svg><svg id="links" aria-hidden="true"></svg><div id="seats"></div></div>
+    <div class="controls">
+      <button class="b main" id="play" type="button">Play</button>
+      <button class="b" id="restart" type="button">Back to the start</button>
+      <input type="range" id="t" min="0" value="0" aria-label="Moment of the search">
+      <p id="stage"></p>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <div class="big" id="cost">0</div>
+      <div class="lab" id="costlab">steps between friends (lower is better)</div>
+      <div id="bars"></div>
+    </div>
+    <div class="card"><div id="moods"></div><p class="lab" id="moodlab" style="margin:.4em 0 0"></p></div>
+    <div class="card" id="detail"></div>
+    <p id="msg"></p>
+  </aside>
+</div></main>
+<section class="band explain"><div class="inner">
+  <h2>What is the computer doing?</h2>
+  <div class="steps" id="steps"></div>
+  <h2>Why chip designers care</h2>
+  <div class="map" id="map"></div>
+  <p class="note">Names, clubs, families and friendships are randomly generated sample data. The arrangement shown is computed by the project's real placement algorithm.</p>
+</div></section>
+<script type="application/json" id="data">{"kind":"classroom","title":"Seating 28 kids so friends sit together","people":["Salma","Enzo","Joel","Lucía","Mateo","Ivet","Chen","Lina","Gala","Olivia","Duna","Jan","Omar","Bruno","Blanca","Aisha","Carla","Greta","Sara","Priya","Diego","Àlex","Dani","Noa","Kai","Yara","Berta","Zoe"],"group_of":[1,0,0,2,4,5,3,1,1,5,2,4,5,0,2,2,3,1,3,4,4,0,0,5,3,3,2,1],"groups":["Reading","Animals","Football","Dance","Science","Music"],"links":[{"members":[1,2,13,21,22],"weight":0.3,"kind":"Reading club"},{"members":[22,1,2,21,13],"weight":1.0,"kind":"friend group"},{"members":[21,22],"weight":2.0,"kind":"best friends"},{"members":[0,7,8,17,27],"weight":0.3,"kind":"Animals club"},{"members":[7,17],"weight":1.0,"kind":"friend group"},{"members":[0,8,27],"weight":1.0,"kind":"friend group"},{"members":[17,0],"weight":2.0,"kind":"best friends"},{"members":[3,10,14,15,26],"weight":0.3,"kind":"Football club"},{"members":[14,3,10,15,26],"weight":1.0,"kind":"friend group"},{"members":[14,3],"weight":2.0,"kind":"best friends"},{"members":[6,16,18,24,25],"weight":0.3,"kind":"Dance club"},{"members":[24,18,6,25,16],"weight":1.0,"kind":"friend group"},{"members":[24,6],"weight":2.0,"kind":"best friends"},{"members":[4,11,19,20],"weight":0.3,"kind":"Science club"},{"members":[20,19],"weight":1.0,"kind":"friend group"},{"members":[11,4],"weight":1.0,"kind":"friend group"},{"members":[19,20],"weight":2.0,"kind":"best friends"},{"members":[5,9,12,23],"weight":0.3,"kind":"Music club"},{"members":[23,9,12,5],"weight":1.0,"kind":"friend group"},{"members":[9,12],"weight":2.0,"kind":"best friends"},{"members":[17,18],"weight":1.0,"kind":"friends from another club"},{"members":[9,14],"weight":1.0,"kind":"friends from another club"},{"members":[2,19],"weight":1.0,"kind":"friends from another club"},{"members":[25,12],"weight":1.0,"kind":"friends from another club"}],"rows":5,"cols":7,"rooms":[{"name":"Class A","x0":0,"x1":7}],"frames":[{"stage":"init:random","cost":108.6,"slots":[24,26,2,16,30,31,15,12,25,9,28,11,18,6,29,4,33,19,3,8,14,34,23,22,32,17,1,13]},{"stage":"sa","cost":119.3,"slots":[1,33,6,0,29,21,27,24,10,30,2,9,28,34,32,31,26,19,20,17,14,13,18,15,3,22,5,7]},{"stage":"sa","cost":130.3,"slots":[30,9,4,20,6,0,26,22,18,5,27,14,15,16,1,31,28,24,11,12,32,7,10,34,33,13,19,3]},{"stage":"sa","cost":110.0,"slots":[12,9,11,28,24,4,3,14,29,5,1,17,6,0,22,21,31,16,2,18,34,7,13,32,20,27,30,23]},{"stage":"sa","cost":133.0,"slots":[24,20,5,30,7,6,32,27,18,15,17,16,9,31,28,33,1,29,3,34,22,25,2,12,14,26,11,4]},{"stage":"sa","cost":119.4,"slots":[15,0,2,11,3,5,17,24,20,34,25,32,27,13,9,4,26,23,33,16,14,6,21,28,7,31,8,29]},{"stage":"sa","cost":140.8,"slots":[19,24,31,28,26,20,18,6,11,33,14,21,17,29,0,2,22,1,34,8,4,30,3,15,27,7,5,13]},{"stage":"sa","cost":134.1,"slots":[4,26,1,7,34,5,12,6,9,18,25,31,22,14,11,32,2,20,28,30,10,0,13,29,8,27,15,17]},{"stage":"sa","cost":128.2,"slots":[4,14,31,16,7,3,27,6,12,11,21,33,13,28,9,5,22,10,18,0,20,2,29,25,30,15,1,26]},{"stage":"sa","cost":133.8,"slots":[25,13,26,2,29,27,3,31,14,20,1,6,15,12,33,34,7,10,11,0,28,32,4,30,8,5,21,18]},{"stage":"sa","cost":89.1,"slots":[8,13,30,0,18,3,17,32,34,10,1,12,2,14,7,22,26,31,33,24,15,6,5,4,19,20,28,25]},{"stage":"sa","cost":142.4,"slots":[27,25,34,17,28,15,18,16,32,0,9,1,7,26,33,20,21,30,13,6,29,22,19,4,5,14,2,3]},{"stage":"sa","cost":124.8,"slots":[20,30,4,34,16,26,23,11,21,31,33,9,32,3,18,13,5,1,19,22,2,8,29,6,28,24,0,7]},{"stage":"sa","cost":125.8,"slots":[23,29,12,1,11,14,28,30,15,13,33,4,21,18,2,7,27,8,34,31,32,6,9,20,25,0,5,17]},{"stage":"sa","cost":128.4,"slots":[32,18,0,17,1,19,2,16,15,8,14,13,29,34,33,5,3,11,6,7,9,10,31,28,27,12,22,4]},{"stage":"sa","cost":107.1,"slots":[18,28,32,13,21,5,7,29,12,14,33,23,0,26,10,27,9,1,2,6,4,20,19,34,24,3,31,15]},{"stage":"sa","cost":121.8,"slots":[34,20,19,5,31,28,23,7,3,0,14,29,27,13,4,12,6,30,22,2,10,33,18,11,9,15,8,21]},{"stage":"sa","cost":103.1,"slots":[17,19,20,12,8,29,3,1,2,7,24,28,21,13,11,6,16,31,18,32,33,0,23,27,5,26,30,4]},{"stage":"sa","cost":110.1,"slots":[2,18,1,23,21,14,5,13,6,19,16,33,4,8,30,7,17,10,27,22,24,0,3,34,12,29,26,31]},{"stage":"sa","cost":107.5,"slots":[12,0,1,19,26,7,14,33,10,20,27,24,21,5,6,29,23,4,31,9,2,3,32,28,8,22,34,18]},{"stage":"sa","cost":83.6,"slots":[32,6,11,14,16,18,21,4,26,0,9,2,1,8,7,24,28,23,3,5,19,33,34,20,29,10,31,25]},{"stage":"sa","cost":108.5,"slots":[17,11,27,7,34,10,8,1,16,30,15,21,33,13,0,6,4,9,24,5,3,18,2,32,31,29,20,28]},{"stage":"sa","cost":118.1,"slots":[13,2,28,16,27,4,5,9,8,17,24,1,15,0,30,33,29,14,26,32,25,10,34,20,6,3,31,7]},{"stage":"sa","cost":111.8,"slots":[33,16,13,20,2,9,8,11,15,28,0,29,23,32,3,21,4,27,25,6,34,26,31,17,1,7,14,30]},{"stage":"sa","cost":119.6,"slots":[33,12,28,25,21,0,31,2,29,32,22,17,13,8,18,20,9,11,6,24,27,10,5,30,16,15,1,34]},{"stage":"sa","cost":85.1,"slots":[7,4,18,15,22,10,27,21,1,5,12,14,3,28,9,6,34,0,16,32,24,33,11,17,20,25,13,2]},{"stage":"sa","cost":91.5,"slots":[19,14,7,20,9,4,31,13,16,24,27,8,18,6,26,2,28,5,3,33,32,10,0,34,30,17,29,1]},{"stage":"sa","cost":98.0,"slots":[2,31,15,21,13,10,6,8,16,33,32,18,5,34,28,14,19,1,12,30,17,26,29,4,20,3,7,27]},{"stage":"sa","cost":99.2,"slots":[14,23,6,13,15,29,34,8,22,16,30,5,1,20,27,4,25,9,2,18,32,10,24,21,31,3,28,0]},{"stage":"sa","cost":94.6,"slots":[32,13,2,26,14,22,29,30,31,11,12,19,9,1,24,7,8,21,28,34,27,5,6,33,16,15,0,20]},{"stage":"sa","cost":106.0,"slots":[6,1,27,34,8,26,23,24,10,30,5,0,32,20,28,2,25,3,7,11,4,12,15,33,21,14,31,16]},{"stage":"sa","cost":80.0,"slots":[14,28,25,32,17,23,12,30,0,33,5,10,27,16,34,31,3,15,29,11,13,2,4,20,6,19,26,1]},{"stage":"sa","cost":82.2,"slots":[3,28,27,11,14,21,12,15,5,22,16,7,30,19,17,10,25,1,4,20,34,13,6,0,26,32,29,31]},{"stage":"sa","cost":94.5,"slots":[19,0,23,10,29,16,6,28,8,15,1,4,2,14,3,33,34,12,25,21,22,31,30,13,5,32,17,20]},{"stage":"sa","cost":105.2,"slots":[0,34,27,16,11,5,1,8,2,29,15,4,7,31,32,13,6,14,25,30,28,23,33,19,3,21,24,22]},{"stage":"sa","cost":91.7,"slots":[6,13,22,19,14,0,3,9,25,1,28,31,16,18,15,5,2,20,10,30,29,34,33,17,11,7,32,4]},{"stage":"sa","cost":86.6,"slots":[6,20,10,21,3,7,33,4,23,30,0,13,29,2,32,14,9,5,18,16,15,26,34,1,19,31,28,17]},{"stage":"sa","cost":83.6,"slots":[25,14,1,26,34,30,4,10,19,21,32,33,15,9,23,28,3,16,18,27,20,2,7,29,6,24,0,31]},{"stage":"sa","cost":100.5,"slots":[29,0,17,6,33,14,1,32,18,22,19,34,30,3,27,26,25,23,21,16,31,4,7,28,13,2,5,10]},{"stage":"sa","cost":77.3,"slots":[3,2,9,0,28,30,29,6,13,8,12,32,15,23,1,14,31,24,25,11,4,20,27,10,21,16,33,5]},{"stage":"sa","cost":89.7,"slots":[32,10,20,13,1,7,28,34,3,8,5,30,15,31,9,0,14,4,2,11,18,27,6,23,29,21,16,25]},{"stage":"sa","cost":102.8,"slots":[20,15,7,29,14,28,5,11,12,9,19,1,3,4,8,34,10,6,30,25,18,26,33,31,32,2,0,24]},{"stage":"sa","cost":79.7,"slots":[22,13,6,29,3,25,26,8,28,10,15,0,11,32,7,5,2,23,30,19,17,34,20,27,33,4,31,14]},{"stage":"sa","cost":84.7,"slots":[22,5,31,1,13,0,32,21,14,2,28,4,9,6,16,23,7,29,18,33,34,3,12,10,26,25,30,20]},{"stage":"sa","cost":75.8,"slots":[28,20,12,16,10,31,11,14,34,8,9,33,1,13,2,29,23,22,27,25,24,5,6,0,4,3,21,32]},{"stage":"sa","cost":68.8,"slots":[28,5,19,0,32,16,11,31,21,9,8,33,15,20,2,14,24,29,1,25,34,6,12,7,4,30,22,17]},{"stage":"sa","cost":69.1,"slots":[29,24,20,1,11,6,27,17,22,14,9,5,15,12,0,7,10,30,32,26,33,19,13,21,34,18,31,28]},{"stage":"sa","cost":76.4,"slots":[17,20,23,0,19,5,34,7,26,16,22,31,29,11,1,9,28,10,24,33,32,13,6,30,27,21,2,25]},{"stage":"sa","cost":75.1,"slots":[6,25,29,14,17,18,26,12,13,23,7,4,30,22,16,0,2,3,9,32,33,19,27,28,34,31,21,20]},{"stage":"sa","cost":68.8,"slots":[6,0,17,30,29,28,34,20,11,23,8,15,24,3,16,22,9,13,18,31,32,4,12,14,33,26,27,5]},{"stage":"sa","cost":62.7,"slots":[5,25,10,15,4,23,20,6,3,28,14,1,30,34,8,7,12,13,27,31,32,17,24,16,19,33,29,11]},{"stage":"sa","cost":63.6,"slots":[12,29,32,14,30,24,26,5,20,8,10,34,9,18,15,1,2,13,6,17,16,28,21,23,19,25,0,4]},{"stage":"sa","cost":62.9,"slots":[5,34,32,22,31,2,10,4,19,16,20,18,9,26,29,33,14,6,13,30,23,28,21,0,11,15,17,12]},{"stage":"sa","cost":66.9,"slots":[6,34,22,15,25,18,10,13,20,14,26,2,16,32,17,31,0,5,4,23,24,28,29,3,11,9,30,27]},{"stage":"sa","cost":64.4,"slots":[27,23,31,15,24,9,3,18,19,8,20,14,2,32,16,10,5,13,12,21,28,30,29,17,4,11,26,6]},{"stage":"sa","cost":59.5,"slots":[6,25,22,10,24,7,5,34,27,8,16,15,1,31,9,18,4,20,32,23,30,28,29,0,12,13,17,19]},{"stage":"sa","cost":62.3,"slots":[19,23,24,1,8,0,4,34,27,16,7,15,2,11,10,25,6,26,12,31,32,21,28,14,5,3,17,33]},{"stage":"sa","cost":52.2,"slots":[27,28,10,7,30,2,4,33,34,15,0,23,16,25,14,3,5,26,18,31,32,22,29,9,11,12,8,20]},{"stage":"sa","cost":54.2,"slots":[20,24,22,15,25,14,6,18,34,1,10,23,2,28,8,9,27,19,26,17,31,30,29,0,5,12,7,33]},{"stage":"sa","cost":46.7,"slots":[33,28,30,15,32,1,13,19,20,2,14,23,3,21,8,7,11,26,12,17,18,22,29,9,6,5,0,34]},{"stage":"sa","cost":51.3,"slots":[12,28,29,8,22,16,6,27,33,9,2,30,3,24,7,1,11,20,13,32,25,23,21,10,5,4,0,26]},{"stage":"sa","cost":45.9,"slots":[19,30,31,2,29,10,4,20,27,8,21,28,9,16,1,14,6,12,13,25,32,23,22,15,5,11,7,26]},{"stage":"sa","cost":49.6,"slots":[19,33,25,7,29,10,11,13,27,2,1,28,9,23,0,14,6,20,18,31,30,22,15,17,4,5,8,26]},{"stage":"sa","cost":53.9,"slots":[13,25,26,1,28,15,5,18,19,10,2,29,9,14,8,0,11,20,12,31,30,22,23,17,4,6,7,33]},{"stage":"sa","cost":53.5,"slots":[26,4,32,0,28,15,12,18,25,8,17,29,10,7,1,16,5,20,6,31,30,22,23,9,13,11,3,19]},{"stage":"sa","cost":50.6,"slots":[27,4,24,0,28,9,13,18,25,14,17,29,15,3,1,7,5,20,6,31,30,16,23,8,12,11,2,26]},{"stage":"sa","cost":47.3,"slots":[18,3,24,0,22,14,13,20,25,8,10,29,9,2,1,7,11,19,5,31,30,23,16,15,12,6,17,26]},{"stage":"sa","cost":46.6,"slots":[19,3,30,0,29,14,6,18,26,8,17,22,9,2,7,1,4,20,13,31,24,23,16,15,5,12,10,27]},{"stage":"sa","cost":43.7,"slots":[19,9,24,0,22,14,5,34,27,8,2,29,15,17,7,10,4,20,13,31,30,23,16,1,6,11,3,26]},{"stage":"sa","cost":45.3,"slots":[26,17,23,1,28,9,6,33,34,7,3,30,8,22,0,2,4,19,12,24,31,15,16,14,5,11,10,25]},{"stage":"sa","cost":45.6,"slots":[26,9,24,1,21,14,6,32,33,7,2,22,8,23,0,11,4,19,12,31,30,16,17,15,5,3,10,27]},{"stage":"sa","cost":46.6,"slots":[26,11,24,1,29,14,6,32,33,7,15,30,0,16,8,17,13,25,19,23,22,10,9,21,5,2,3,27]},{"stage":"sa","cost":43.7,"slots":[26,17,16,1,30,14,19,32,33,7,2,29,0,11,8,15,13,25,18,23,22,9,10,21,12,4,3,34]},{"stage":"sa","cost":46.0,"slots":[26,11,10,1,30,14,20,32,33,7,2,29,0,12,8,9,6,25,18,23,22,17,16,21,19,3,15,27]},{"stage":"sa","cost":47.0,"slots":[32,17,16,1,22,21,20,24,26,0,9,29,7,15,8,3,5,25,18,23,30,11,10,14,19,12,2,27]},{"stage":"sa","cost":48.0,"slots":[25,3,17,0,30,14,19,24,32,15,16,29,8,2,1,4,13,26,27,23,22,9,10,21,20,12,7,33]},{"stage":"sa","cost":46.3,"slots":[25,15,16,0,29,21,20,33,24,8,2,30,9,17,1,3,27,26,19,23,22,11,18,14,13,12,7,34]},{"stage":"sa","cost":42.7,"slots":[25,11,16,0,30,8,20,33,31,14,2,29,15,17,7,3,19,26,27,23,22,10,9,21,13,18,1,32]},{"stage":"sa","cost":43.0,"slots":[25,18,17,0,30,21,12,33,31,8,9,29,15,11,7,2,13,26,27,23,22,10,3,14,19,16,1,24]},{"stage":"sa","cost":43.4,"slots":[25,5,3,0,29,21,18,33,24,14,8,30,15,4,7,2,20,26,27,23,22,11,10,16,19,17,1,31]},{"stage":"sa","cost":42.0,"slots":[25,4,9,0,30,21,18,34,31,14,8,29,15,5,7,1,20,26,27,16,23,10,3,22,19,17,2,24]},{"stage":"sa","cost":39.4,"slots":[25,11,9,0,30,22,18,33,24,14,1,29,15,10,7,8,20,26,27,16,23,4,3,21,19,17,2,31]},{"stage":"sa","cost":39.4,"slots":[25,11,9,0,30,22,18,33,24,14,8,29,15,4,7,2,20,26,27,16,23,3,10,21,19,17,1,32]},{"stage":"sa","cost":39.4,"slots":[25,3,9,8,29,21,19,33,31,14,1,30,15,4,7,2,20,26,27,16,23,11,10,22,18,17,0,32]},{"stage":"sa","cost":39.4,"slots":[25,10,9,8,29,22,18,33,24,14,1,30,15,11,7,0,20,26,27,16,23,3,4,21,19,17,2,32]},{"stage":"sa","cost":39.4,"slots":[25,10,9,8,30,22,18,33,32,14,1,29,15,11,7,2,20,26,27,16,23,4,3,21,19,17,0,24]},{"stage":"sa","cost":39.4,"slots":[25,3,9,0,29,21,19,33,32,14,2,30,15,10,7,1,20,26,27,16,23,11,4,22,18,17,8,31]},{"stage":"sa","cost":39.4,"slots":[25,3,9,8,30,21,19,33,24,14,0,29,15,4,7,2,20,26,27,16,23,11,10,22,18,17,1,32]},{"stage":"sa","cost":39.4,"slots":[25,4,9,0,29,22,19,33,32,14,8,30,15,3,7,1,20,26,27,16,23,11,10,21,18,17,2,31]},{"stage":"sa","cost":39.4,"slots":[25,4,9,8,30,22,19,33,24,14,2,29,15,3,7,0,20,26,27,16,23,11,10,21,18,17,1,31]},{"stage":"sa","cost":39.4,"slots":[25,10,9,8,30,22,19,33,31,14,0,29,15,3,7,2,20,26,27,16,23,11,4,21,18,17,1,24]},{"stage":"sa","cost":39.4,"slots":[33,3,9,0,30,22,18,25,32,14,8,29,15,4,7,1,20,26,27,16,23,11,10,21,19,17,2,31]},{"stage":"sa","cost":39.4,"slots":[25,11,9,0,29,22,19,33,32,14,2,30,15,10,7,8,20,26,27,16,23,3,4,21,18,17,1,24]},{"stage":"sa","cost":39.4,"slots":[33,10,9,8,30,21,18,25,32,14,0,29,15,3,7,2,20,26,27,16,23,11,4,22,19,17,1,31]},{"stage":"sa","cost":39.4,"slots":[25,10,9,8,30,21,18,33,31,14,2,29,15,3,7,0,20,26,27,16,23,4,11,22,19,17,1,32]},{"stage":"sa","cost":39.4,"slots":[25,3,9,8,30,21,18,33,31,14,2,29,15,10,7,1,20,26,27,16,23,11,4,22,19,17,0,24]},{"stage":"sa","cost":39.4,"slots":[25,10,9,0,29,22,18,33,32,14,2,30,15,3,7,1,20,26,27,16,23,4,11,21,19,17,8,31]},{"stage":"sa","cost":39.4,"slots":[25,3,9,0,30,21,19,33,24,14,8,29,15,4,7,2,20,26,27,16,23,10,11,22,18,17,1,31]},{"stage":"sa","cost":39.4,"slots":[25,10,9,8,30,21,19,33,31,14,0,29,15,11,7,1,20,26,27,16,23,4,3,22,18,17,2,32]},{"stage":"sa","cost":39.4,"slots":[33,4,9,8,30,21,18,25,31,14,0,29,15,3,7,1,20,26,27,16,23,11,10,22,19,17,2,32]},{"stage":"sa","cost":39.4,"slots":[25,11,9,0,29,21,18,33,24,14,1,30,15,4,7,8,20,26,27,16,23,3,10,22,19,17,2,32]},{"stage":"sa","cost":39.4,"slots":[25,4,9,0,30,21,19,33,32,14,1,29,15,11,7,2,20,26,27,16,23,3,10,22,18,17,8,24]},{"stage":"sa","cost":39.4,"slots":[25,3,9,8,30,21,19,33,32,14,2,29,15,4,7,0,20,26,27,16,23,11,10,22,18,17,1,24]},{"stage":"sa","cost":39.4,"slots":[25,4,9,0,29,21,18,33,24,14,1,30,15,3,7,2,20,26,27,16,23,10,11,22,19,17,8,31]},{"stage":"sa","cost":39.4,"slots":[25,4,9,0,30,22,18,33,24,14,1,29,15,3,7,8,20,26,27,16,23,10,11,21,19,17,2,32]},{"stage":"sa","cost":39.4,"slots":[25,4,9,8,29,22,19,33,31,14,0,30,15,3,7,2,20,26,27,16,23,10,11,21,18,17,1,24]},{"stage":"sa","cost":39.4,"slots":[25,4,9,0,30,21,19,33,32,14,1,29,15,11,7,2,20,26,27,16,23,10,3,22,18,17,8,24]},{"stage":"sa","cost":39.4,"slots":[25,3,9,0,29,22,18,33,32,14,1,30,15,10,7,2,20,26,27,16,23,4,11,21,19,17,8,24]},{"stage":"sa","cost":39.4,"slots":[25,3,9,0,29,22,18,33,32,14,1,30,15,10,7,2,20,26,27,16,23,4,11,21,19,17,8,24]},{"stage":"greedy","cost":39.4,"slots":[25,3,9,0,29,22,18,33,32,14,1,30,15,10,7,2,20,26,27,16,23,4,11,21,19,17,8,24]},{"stage":"greedy","cost":39.4,"slots":[25,3,9,0,29,22,18,33,32,14,1,30,15,10,7,2,20,26,27,16,23,4,11,21,19,17,8,24]}],"pipeline":"random+sa+greedy","lower_bound":36.800000000000004,"final_cost":39.4}</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const camp = D.kind === 'camping';
+document.body.classList.add(D.kind);
+const W_ = camp
+  ? {who:'campers', one:'camper', seat:'pitch', seats:'pitches', grp:'family', spot:'campsite',
+     lede:'Every family wants their tents side by side, and families who travelled together want to be neighbours. Watch the computer sort out the campsite, or try to do it better yourself.'}
+  : {who:'kids', one:'kid', seat:'desk', seats:'desks', grp:'club', spot:'classroom',
+     lede:'Every kid has friends, best friends and a club. The teacher wants friends close together. Watch the computer find a seating plan, or try to do it better yourself.'};
+document.getElementById('lede').textContent = W_.lede;
+document.getElementById('costlab').textContent = `${W_.seats} walked between friends and family (lower is better)`.replace(/^./, c => c.toUpperCase());
+if (!camp) document.getElementById('costlab').textContent = 'desks between friends, added up (lower is better)';
+
+const N = D.people.length, C = D.cols, R = D.rows, F = D.frames;
+const rooms = D.rooms.length ? D.rooms : [{name: '', x0: 0, x1: C}];
+const gap = rooms.length > 1 ? 1 : 0, top = 1;
+const W = C + (rooms.length - 1) * gap, H = R + top;
+const roomOf = x => Math.max(0, rooms.findIndex(r => x >= r.x0 && x < r.x1));
+const gx = s => s % C, gy = s => Math.floor(s / C);
+const dX = s => gx(s) + roomOf(gx(s)) * gap + .5, dY = s => gy(s) + top + .5;
+const col = g => D.groups.length ? ['#e8553e','#2f7ed8','#f2b134','#3aa676','#9b59b6','#ef7fb0','#1abc9c','#8d6e63','#5c6bc0','#c0ca33','#ff8a3d','#00897b','#ad1457','#546e7a','#7cb342','#6d4c41'][g % 16] : '#888';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const links = D.links.map(l => ({...l, grp: l.members.every(m => D.group_of[m] === D.group_of[l.members[0]]) ? D.group_of[l.members[0]] : -1}));
+const linksOf = Array.from({length: N}, () => []);
+links.forEach((l, k) => l.members.forEach(m => linksOf[m].push(k)));
+
+/* ---------- background: floor, boards / lake, empty desks / pitches ---------- */
+const board = document.getElementById('board'), bg = document.getElementById('bg'), lk = document.getElementById('links');
+board.style.aspectRatio = `${W} / ${H}`;
+board.style.maxWidth = `max(320px, calc((100vh - 230px) * ${W / H}))`;
+for (const s of [bg, lk]) { s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('preserveAspectRatio', 'none'); }
+let g = '';
+if (camp) {
+  g += `<defs><linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8fc6"/><stop offset="1" stop-color="#7cc3ea"/></linearGradient></defs>`;
+  g += `<rect width="${W}" height="${H}" fill="var(--floor)"/><rect width="${W}" height="${top * .8}" fill="url(#lake)"/>`;
+  g += `<path d="M0 ${top * .8} Q ${W / 4} ${top * .95} ${W / 2} ${top * .8} T ${W} ${top * .8}" fill="none" stroke="#e9dfb8" stroke-width=".12"/>`;
+  g += `<text x="${W / 2}" y="${top * .5}" font-size=".38" text-anchor="middle" fill="#fff" font-family="Fredoka,sans-serif">Lake</text>`;
+} else {
+  g += `<rect width="${W}" height="${H}" fill="#8a7f70"/>`;
+  rooms.forEach(r => {
+    const x = r.x0 + roomOf(r.x0) * gap, w = r.x1 - r.x0;
+    g += `<rect x="${x}" y="0" width="${w}" height="${H}" fill="var(--floor)"/>`;
+    g += `<rect x="${x + w * .2}" y=".12" width="${w * .6}" height="${top * .62}" rx=".08" fill="var(--board)" stroke="#8b6a43" stroke-width=".07"/>`;
+    g += `<text x="${x + w / 2}" y="${top * .55}" font-size=".34" text-anchor="middle" fill="#f4f1e8" font-family="Fredoka,sans-serif">${esc(r.name || 'Classroom')}</text>`;
+  });
+}
+for (let s = 0; s < R * C; s++) {
+  const x = dX(s), y = dY(s);
+  g += camp
+    ? `<rect x="${x - .44}" y="${y - .44}" width=".88" height=".88" rx=".1" fill="none" stroke="#ffffff55" stroke-width=".03" stroke-dasharray=".08 .06"/>`
+    : `<rect x="${x - .38}" y="${y + .08}" width=".76" height=".3" rx=".05" fill="var(--desk)"/>`;
+}
+bg.innerHTML = g;
+lk.innerHTML = links.map(l => `<path stroke="${l.grp >= 0 ? col(l.grp) : '#555'}" stroke-width="${.03 + .035 * l.weight}" vector-effect="none"/>`).join('');
+const paths = [...lk.children];
+
+/* ---------- people ---------- */
+const mouth = {happy: 'M14 25 Q20 30 26 25', ok: 'M15 26 L25 26', sad: 'M14 28 Q20 23 26 28'};
+const face = (m, cx = 20, cy = 20, sc = 1) => `<g transform="translate(${cx - 20 * sc} ${cy - 20 * sc}) scale(${sc})"><circle cx="15.5" cy="18" r="1.8" fill="#1d1b16"/><circle cx="24.5" cy="18" r="1.8" fill="#1d1b16"/><path class="m" d="${mouth[m]}" stroke="#1d1b16" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;
+const avatar = c => camp
+  ? `<svg viewBox="0 0 40 40"><polygon points="2,37 20,5 38,37" fill="${c}"/><polygon points="20,5 38,37 30,37" fill="#0002"/><polygon points="14,37 20,25 26,37" fill="#0005"/><circle cx="20" cy="22" r="7" fill="#ffe0b2"/>${face('ok', 20, 22, .42)}</svg>`
+  : `<svg viewBox="0 0 40 40"><path d="M7 40 Q20 26 33 40Z" fill="${c}"/><circle cx="20" cy="18" r="13" fill="#ffd8b0"/><path d="M7 16 Q9 3 20 4 Q32 4 33 16 Q27 9 20 10 Q12 10 7 16Z" fill="${c}"/>${face('ok')}</svg>`;
+const seats = document.getElementById('seats');
+seats.innerHTML = D.people.map((p, i) => `<button class="seat" type="button" data-i="${i}" aria-label="${esc(p)}">${avatar(col(D.group_of[i]))}<span>${esc(p)}</span></button>`).join('');
+const seatEls = [...seats.children];
+
+/* ---------- state ---------- */
+let slots = F[0].slots.slice(), cur = 0, mode = 'pc';
+const pos = slots.map(s => ({x: dX(s), y: dY(s)}));
+let from = pos.map(p => ({...p})), to = pos.map(p => ({...p})), t0 = 0, dur = 1, anim = 0;
+
+const cost = sl => links.reduce((a, l) => {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const m of l.members) { const x = gx(sl[m]), y = gy(sl[m]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return a + l.weight * (x1 - x0 + y1 - y0);
+}, 0);
+const moodOf = (sl, i) => {
+  let s = 0, w = 0;
+  for (const k of linksOf[i]) { const l = links[k];
+    for (const m of l.members) if (m !== i) {
+      const d = Math.abs(gx(sl[m]) - gx(sl[i])) + Math.abs(gy(sl[m]) - gy(sl[i])) + (roomOf(gx(sl[m])) !== roomOf(gx(sl[i])) ? 3 : 0);
+      s += l.weight * d; w += l.weight; } }
+  const a = w ? s / w : 0;
+  return a <= 2 ? 'happy' : a <= 3.5 ? 'ok' : 'sad';
+};
+const c0 = F[0].cost, cPC = F[F.length - 1].cost, lb = D.lower_bound;
+
+/* ---------- drawing ---------- */
+let unit = 1;
+const size = () => {
+  unit = board.clientWidth / W;
+  const fs = Math.max(11, Math.min(16, unit * .2));
+  seatEls.forEach(e => { e.style.width = unit * .8 + 'px'; e.style.fontSize = fs + 'px';
+    e.querySelector('span').style.display = unit < 44 ? 'none' : ''; });
+  place();
+};
+const place = () => {
+  seatEls.forEach((e, i) => { const p = pos[i]; e.style.transform = `translate(${(p.x - .4) * unit}px, ${(p.y - .48) * unit}px)`; });
+  links.forEach((l, k) => {
+    let cx = 0, cy = 0; l.members.forEach(m => { cx += pos[m].x; cy += pos[m].y; });
+    cx /= l.members.length; cy /= l.members.length;
+    paths[k].setAttribute('d', l.members.length === 2
+      ? `M${pos[l.members[0]].x} ${pos[l.members[0]].y}L${pos[l.members[1]].x} ${pos[l.members[1]].y}`
+      : l.members.map(m => `M${pos[m].x} ${pos[m].y}L${cx} ${cy}`).join(''));
+  });
+};
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tick = now => {
+  const k = reduce ? 1 : Math.min(1, (now - t0) / dur), e = k * (2 - k);
+  pos.forEach((p, i) => { p.x = from[i].x + (to[i].x - from[i].x) * e; p.y = from[i].y + (to[i].y - from[i].y) * e; });
+  place();
+  anim = k < 1 ? requestAnimationFrame(tick) : 0;
+};
+const moveTo = (sl, ms) => {
+  slots = sl.slice();
+  from = pos.map(p => ({...p})); to = slots.map(s => ({x: dX(s), y: dY(s)}));
+  t0 = performance.now(); dur = ms; if (!anim) anim = requestAnimationFrame(tick);
+  panel();
+};
+
+/* ---------- side panel ---------- */
+const names = {'init:random': 'Random seating: total chaos', sa: 'Trying thousands of swaps, sometimes even bad ones (simulated annealing)',
+  greedy: 'Final touches: only swaps that help', hybrid: 'Guided swaps', eo: 'Moving the unhappiest first (extremal optimization)',
+  ism: 'Re-seating small groups perfectly', fdp: 'Pulling everyone towards their friends'};
+const stageText = () => mode === 'you' ? '<b>Your arrangement.</b> Click two people to swap them.'
+  : `<b>Step ${cur + 1} of ${F.length}.</b> ${esc(names[F[cur].stage] || F[cur].stage)}`;
+const smile = m => `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="${m === 'happy' ? '#f2b134' : m === 'ok' ? '#d9cbb0' : '#8fb4d9'}"/>${face(m)}</svg>`;
+const bar = (lab, v, cls) => `<div class="bar ${cls}"><span>${lab}</span><i><b style="width:${Math.max(1, 100 * v / c0)}%"></b></i><em>${Math.round(v)}</em></div>`;
+let focus = -1;
+const panel = () => {
+  const c = cost(slots);
+  document.getElementById('cost').textContent = Math.round(c);
+  document.getElementById('bars').innerHTML = bar('Random start', c0, '') + bar(mode === 'you' ? 'Yours' : 'Right now', c, 'now')
+    + bar("Computer's best", cPC, 'pc') + bar('Impossible to beat', lb, '');
+  const ms = D.people.map((_, i) => moodOf(slots, i));
+  seatEls.forEach((e, i) => e.querySelector('.m').setAttribute('d', mouth[ms[i]]));
+  const n = m => ms.filter(x => x === m).length;
+  document.getElementById('moods').innerHTML = ['happy', 'ok', 'sad'].map(m => `<div>${smile(m)}${n(m)}</div>`).join('');
+  let split = '';
+  if (rooms.length > 1) {
+    const sp = links.filter(l => l.weight >= 1 && new Set(l.members.map(m => roomOf(gx(slots[m])))).size > 1).length;
+    split = ` ${sp} friend group${sp === 1 ? ' is' : 's are'} split between classrooms.`;
+  }
+  document.getElementById('moodlab').textContent = `Happy, so-so and sad ${W_.who}: a face smiles when its friends are close by.${split}`;
+  document.getElementById('stage').innerHTML = stageText();
+  document.getElementById('t').value = cur;
+  const msg = document.getElementById('msg');
+  msg.textContent = mode !== 'you' ? '' : c < cPC ? `You beat the computer by ${Math.round(cPC - c)}!` : c === cPC ? 'A tie with the computer!' : `${Math.round(c - cPC)} more to go to match the computer.`;
+  detail();
+};
+const detail = () => {
+  const el = document.getElementById('detail'), i = focus;
+  lk.classList.toggle('focus', i >= 0);
+  paths.forEach((p, k) => p.classList.toggle('on', i >= 0 && linksOf[i].includes(k)));
+  if (i < 0) { el.innerHTML = `<h3>Point at someone</h3><p class="lab" style="margin:.3em 0 0">to see who they want to be near. Click two ${W_.who} to swap them and try to beat the computer.</p>`; return; }
+  const kind = {family: 'Family', "friends' trip": 'Came on holiday with', 'new friends': 'Made friends with', 'friend group': 'Friend group', 'best friends': 'Best friend', 'friends from another club': 'Friend from another club'};
+  el.innerHTML = `<h3>${esc(D.people[i])}</h3><p class="lab" style="margin:.2em 0 0">${camp ? 'The ' + esc(D.groups[D.group_of[i]]) + ' family' : esc(D.groups[D.group_of[i]]) + ' club'}</p><ul>`
+    + linksOf[i].filter(k => !/club$/.test(links[k].kind)).map(k => `<li>${esc(kind[links[k].kind] || links[k].kind)}: ${links[k].members.filter(m => m !== i).map(m => esc(D.people[m])).join(', ')}</li>`).join('') + '</ul>';
+};
+
+/* ---------- interaction ---------- */
+let playing = 0, sel = -1;
+const btn = document.getElementById('play'), range = document.getElementById('t');
+range.max = F.length - 1;
+const show = k => { cur = k; mode = 'pc'; clearSel(); moveTo(F[k].slots, 260); };
+const stop = () => { clearInterval(playing); playing = 0; btn.textContent = 'Play'; };
+const play = () => {
+  if (playing) return stop();
+  if (mode === 'you' || cur >= F.length - 1) show(0);
+  btn.textContent = 'Pause';
+  playing = setInterval(() => { if (cur >= F.length - 1) return stop(); cur++; mode = 'pc'; moveTo(F[cur].slots, 110); }, 120);
+};
+btn.addEventListener('click', play);
+document.getElementById('restart').addEventListener('click', () => { stop(); show(0); });
+range.addEventListener('input', () => { stop(); show(+range.value); });
+const clearSel = () => { if (sel >= 0) seatEls[sel].classList.remove('sel'); sel = -1; };
+seats.addEventListener('pointerover', e => { const s = e.target.closest('.seat'); if (s) { focus = +s.dataset.i; detail(); } });
+seats.addEventListener('pointerleave', () => { focus = sel; detail(); });
+seats.addEventListener('focusin', e => { const s = e.target.closest('.seat'); if (s) { focus = +s.dataset.i; detail(); } });
+seats.addEventListener('click', e => {
+  const s = e.target.closest('.seat'); if (!s) return;
+  stop();
+  const i = +s.dataset.i;
+  if (sel < 0) { sel = i; s.classList.add('sel'); focus = i; detail(); return; }
+  if (sel === i) { clearSel(); return; }
+  const nx = slots.slice(); [nx[sel], nx[i]] = [nx[i], nx[sel]];
+  clearSel(); mode = 'you'; focus = i; moveTo(nx, 350);
+});
+// clicking an empty desk / pitch moves the selected person there
+board.addEventListener('click', e => {
+  if (sel < 0 || e.target.closest('.seat')) return;
+  const r = board.getBoundingClientRect(), ux = (e.clientX - r.left) / unit, uy = (e.clientY - r.top) / unit - top;
+  const y = Math.floor(uy); if (y < 0 || y >= R) return;
+  let x = -1; for (let c = 0; c < C; c++) if (Math.abs(c + roomOf(c) * gap + .5 - ux) < .5) x = c;
+  if (x < 0) return;
+  const s = y * C + x; if (slots.includes(s)) return;
+  const nx = slots.slice(); nx[sel] = s; const who = sel; clearSel(); mode = 'you'; focus = who; moveTo(nx, 350);
+});
+
+/* ---------- explanation ---------- */
+document.getElementById('steps').innerHTML = [
+  ['Start anywhere', `Everybody gets a random ${W_.seat}. Friends end up far apart, so the total distance is huge.`],
+  ['Try lots of swaps', `The computer swaps two ${W_.who} and checks the score. Better? Keep it. Worse? Early on it sometimes keeps it anyway, like shaking a jar so everything settles, and less and less as it "cools down". This is simulated annealing.`],
+  ['Polish', 'At the end it only accepts swaps that help, until no single swap between neighbours can improve the plan.'],
+].map(([h, p]) => `<div class="card"><h3>${h}</h3><p>${p}</p></div>`).join('');
+document.getElementById('map').innerHTML = [
+  [`A ${W_.one}`, 'is a', 'logic cell: a tiny circuit on the chip'],
+  [`A ${W_.seat}`, 'is a', 'slot on the silicon grid'],
+  [camp ? 'A family or group of friends' : 'A group of friends', 'is a', 'net: a wire joining several cells'],
+  ['Distance between them', 'is', 'wire length: longer wires make chips slower, hotter and bigger'],
+  [`${N} ${W_.who}`, 'vs', 'millions of cells in a real chip, placed by algorithms like this one'],
+].map(r => `<div class="card">${r.map(t => `<span>${esc(t)}</span>`).join('')}</div>`).join('');
+
+new ResizeObserver(size).observe(board);
+size(); panel();
+}
+</script>
+</body>
+</html>

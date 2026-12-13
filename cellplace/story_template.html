@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<meta name="claude:search" content="An animated seating planner that shows a computer arranging people on a grid so that friends and families end up close together. Viewers press play to watch a random arrangement settle into groups, hover a person to see their friends, and swap people themselves to try to beat the computer. It explains chip cell placement with a classroom or campsite analogy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f0,#16140f);--ink:light-dark(#22201b,#f1ece2);--soft:light-dark(#6b6457,#b5ad9e);--card:light-dark(#ffffff,#221f19);--line:light-dark(#e6dccb,#3a352b);--head:#24463a;--accent:#e8553e;--floor:#ead7b5;--desk:#b98a55;--board:#2c5345}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body.camping{--bg:light-dark(#f2f6ec,#0f1510);--line:light-dark(#d6e2c8,#2b3a2b);--head:#1f3d2b;--accent:#f28c28;--floor:#8fbf5a;--board:#4a9fd4}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.inner{max-width:1240px;margin:0 auto}
+header{background:var(--head);color:#f4f1e8}
+header h1{font-size:clamp(30px,4.4vw,50px)}
+header p{margin:.5em 0 0;max-width:62ch;color:#d9e4dc;font-size:17px}
+.stage{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.stage{grid-template-columns:minmax(0,1fr) 330px}}
+#board{position:relative;width:100%;margin:0 auto;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px #0003;touch-action:manipulation}
+#board>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#links{pointer-events:none}
+#links path{fill:none;stroke-linecap:round;opacity:.45;transition:opacity .2s}
+#links.focus path{opacity:.06}#links.focus path.on{opacity:1}
+.seat{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;cursor:pointer;border:0;padding:0;background:none;color:inherit;font:inherit;will-change:transform}
+.seat svg{display:block;width:100%;height:auto;overflow:visible}
+.seat span{font-weight:700;line-height:1.1;white-space:nowrap;color:#1d1b16;background:#fffd;padding:0 .3em;border-radius:5px;margin-top:-6%;max-width:140%;overflow:hidden;text-overflow:ellipsis}
+.seat.sel svg{filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 6px var(--accent))}
+.seat:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:8px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+button.b{min-height:44px;padding:0 18px;border-radius:22px;border:2px solid var(--head);background:var(--card);color:var(--ink);font:700 16px Nunito,system-ui,sans-serif;cursor:pointer}
+button.b.main{background:var(--accent);border-color:var(--accent);color:#fff}
+button.b:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#t{flex:1 1 200px;accent-color:var(--accent);height:44px}
+#stage{flex:1 1 100%;color:var(--soft);margin:0;font-size:16px}
+#stage b{color:var(--ink)}
+aside{display:flex;flex-direction:column;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.big{font:600 clamp(40px,6vw,56px)/1 Fredoka,Nunito,sans-serif;color:var(--accent)}
+.lab{color:var(--soft);font-size:15px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center;font-size:14px;margin-top:6px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--line)}
+.bar i b{display:block;height:100%;border-radius:6px;background:var(--soft);transition:width .2s}
+.bar.now i b{background:var(--accent)}.bar.pc i b{background:var(--head)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+#moods{display:flex;gap:14px;flex-wrap:wrap}
+#moods div{display:flex;align-items:center;gap:6px;font:600 22px Fredoka,Nunito,sans-serif}
+#moods svg{width:30px;height:30px}
+#detail h3{font-size:22px}#detail ul{margin:.4em 0 0;padding-left:1.1em}#detail li{margin:.15em 0}
+#msg{margin:0;font-weight:700}
+.explain{border-top:1px solid var(--line)}
+.explain h2{font-size:clamp(26px,3.4vw,38px);margin-bottom:14px}
+.steps{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-bottom:36px}
+.steps h3{font-size:20px;margin-bottom:6px}.steps p{margin:0}
+.map{display:grid;gap:10px}
+.map div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;font-size:17px}
+.map div span:nth-child(2){color:var(--accent);font-weight:700}
+.map div span:last-child{font-weight:700}
+.note{color:var(--soft);font-size:14px;margin-top:24px}
+@media(prefers-reduced-motion:reduce){#links path,.bar i b{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="inner"><h1 id="title">__TITLE__</h1><p id="lede"></p></div></header>
+<main class="band"><div class="inner stage">
+  <section>
+    <div id="board"><svg id="bg" aria-hidden="true"></svg><svg id="links" aria-hidden="true"></svg><div id="seats"></div></div>
+    <div class="controls">
+      <button class="b main" id="play" type="button">Play</button>
+      <button class="b" id="restart" type="button">Back to the start</button>
+      <input type="range" id="t" min="0" value="0" aria-label="Moment of the search">
+      <p id="stage"></p>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <div class="big" id="cost">0</div>
+      <div class="lab" id="costlab">steps between friends (lower is better)</div>
+      <div id="bars"></div>
+    </div>
+    <div class="card"><div id="moods"></div><p class="lab" id="moodlab" style="margin:.4em 0 0"></p></div>
+    <div class="card" id="detail"></div>
+    <p id="msg"></p>
+  </aside>
+</div></main>
+<section class="band explain"><div class="inner">
+  <h2>What is the computer doing?</h2>
+  <div class="steps" id="steps"></div>
+  <h2>Why chip designers care</h2>
+  <div class="map" id="map"></div>
+  <p class="note">Names, clubs, families and friendships are randomly generated sample data. The arrangement shown is computed by the project's real placement algorithm.</p>
+</div></section>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent);
+const camp = D.kind === 'camping';
+document.body.classList.add(D.kind);
+const W_ = camp
+  ? {who:'campers', one:'camper', seat:'pitch', seats:'pitches', grp:'family', spot:'campsite',
+     lede:'Every family wants their tents side by side, and families who travelled together want to be neighbours. Watch the computer sort out the campsite, or try to do it better yourself.'}
+  : {who:'kids', one:'kid', seat:'desk', seats:'desks', grp:'club', spot:'classroom',
+     lede:'Every kid has friends, best friends and a club. The teacher wants friends close together. Watch the computer find a seating plan, or try to do it better yourself.'};
+document.getElementById('lede').textContent = W_.lede;
+document.getElementById('costlab').textContent = `${W_.seats} walked between friends and family (lower is better)`.replace(/^./, c => c.toUpperCase());
+if (!camp) document.getElementById('costlab').textContent = 'desks between friends, added up (lower is better)';
+
+const N = D.people.length, C = D.cols, R = D.rows, F = D.frames;
+const rooms = D.rooms.length ? D.rooms : [{name: '', x0: 0, x1: C}];
+const gap = rooms.length > 1 ? 1 : 0, top = 1;
+const W = C + (rooms.length - 1) * gap, H = R + top;
+const roomOf = x => Math.max(0, rooms.findIndex(r => x >= r.x0 && x < r.x1));
+const gx = s => s % C, gy = s => Math.floor(s / C);
+const dX = s => gx(s) + roomOf(gx(s)) * gap + .5, dY = s => gy(s) + top + .5;
+const col = g => D.groups.length ? ['#e8553e','#2f7ed8','#f2b134','#3aa676','#9b59b6','#ef7fb0','#1abc9c','#8d6e63','#5c6bc0','#c0ca33','#ff8a3d','#00897b','#ad1457','#546e7a','#7cb342','#6d4c41'][g % 16] : '#888';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const links = D.links.map(l => ({...l, grp: l.members.every(m => D.group_of[m] === D.group_of[l.members[0]]) ? D.group_of[l.members[0]] : -1}));
+const linksOf = Array.from({length: N}, () => []);
+links.forEach((l, k) => l.members.forEach(m => linksOf[m].push(k)));
+
+/* ---------- background: floor, boards / lake, empty desks / pitches ---------- */
+const board = document.getElementById('board'), bg = document.getElementById('bg'), lk = document.getElementById('links');
+board.style.aspectRatio = `${W} / ${H}`;
+board.style.maxWidth = `max(320px, calc((100vh - 230px) * ${W / H}))`;
+for (const s of [bg, lk]) { s.setAttribute('viewBox', `0 0 ${W} ${H}`); s.setAttribute('preserveAspectRatio', 'none'); }
+let g = '';
+if (camp) {
+  g += `<defs><linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b8fc6"/><stop offset="1" stop-color="#7cc3ea"/></linearGradient></defs>`;
+  g += `<rect width="${W}" height="${H}" fill="var(--floor)"/><rect width="${W}" height="${top * .8}" fill="url(#lake)"/>`;
+  g += `<path d="M0 ${top * .8} Q ${W / 4} ${top * .95} ${W / 2} ${top * .8} T ${W} ${top * .8}" fill="none" stroke="#e9dfb8" stroke-width=".12"/>`;
+  g += `<text x="${W / 2}" y="${top * .5}" font-size=".38" text-anchor="middle" fill="#fff" font-family="Fredoka,sans-serif">Lake</text>`;
+} else {
+  g += `<rect width="${W}" height="${H}" fill="#8a7f70"/>`;
+  rooms.forEach(r => {
+    const x = r.x0 + roomOf(r.x0) * gap, w = r.x1 - r.x0;
+    g += `<rect x="${x}" y="0" width="${w}" height="${H}" fill="var(--floor)"/>`;
+    g += `<rect x="${x + w * .2}" y=".12" width="${w * .6}" height="${top * .62}" rx=".08" fill="var(--board)" stroke="#8b6a43" stroke-width=".07"/>`;
+    g += `<text x="${x + w / 2}" y="${top * .55}" font-size=".34" text-anchor="middle" fill="#f4f1e8" font-family="Fredoka,sans-serif">${esc(r.name || 'Classroom')}</text>`;
+  });
+}
+for (let s = 0; s < R * C; s++) {
+  const x = dX(s), y = dY(s);
+  g += camp
+    ? `<rect x="${x - .44}" y="${y - .44}" width=".88" height=".88" rx=".1" fill="none" stroke="#ffffff55" stroke-width=".03" stroke-dasharray=".08 .06"/>`
+    : `<rect x="${x - .38}" y="${y + .08}" width=".76" height=".3" rx=".05" fill="var(--desk)"/>`;
+}
+bg.innerHTML = g;
+lk.innerHTML = links.map(l => `<path stroke="${l.grp >= 0 ? col(l.grp) : '#555'}" stroke-width="${.03 + .035 * l.weight}" vector-effect="none"/>`).join('');
+const paths = [...lk.children];
+
+/* ---------- people ---------- */
+const mouth = {happy: 'M14 25 Q20 30 26 25', ok: 'M15 26 L25 26', sad: 'M14 28 Q20 23 26 28'};
+const face = (m, cx = 20, cy = 20, sc = 1) => `<g transform="translate(${cx - 20 * sc} ${cy - 20 * sc}) scale(${sc})"><circle cx="15.5" cy="18" r="1.8" fill="#1d1b16"/><circle cx="24.5" cy="18" r="1.8" fill="#1d1b16"/><path class="m" d="${mouth[m]}" stroke="#1d1b16" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;
+const avatar = c => camp
+  ? `<svg viewBox="0 0 40 40"><polygon points="2,37 20,5 38,37" fill="${c}"/><polygon points="20,5 38,37 30,37" fill="#0002"/><polygon points="14,37 20,25 26,37" fill="#0005"/><circle cx="20" cy="22" r="7" fill="#ffe0b2"/>${face('ok', 20, 22, .42)}</svg>`
+  : `<svg viewBox="0 0 40 40"><path d="M7 40 Q20 26 33 40Z" fill="${c}"/><circle cx="20" cy="18" r="13" fill="#ffd8b0"/><path d="M7 16 Q9 3 20 4 Q32 4 33 16 Q27 9 20 10 Q12 10 7 16Z" fill="${c}"/>${face('ok')}</svg>`;
+const seats = document.getElementById('seats');
+seats.innerHTML = D.people.map((p, i) => `<button class="seat" type="button" data-i="${i}" aria-label="${esc(p)}">${avatar(col(D.group_of[i]))}<span>${esc(p)}</span></button>`).join('');
+const seatEls = [...seats.children];
+
+/* ---------- state ---------- */
+let slots = F[0].slots.slice(), cur = 0, mode = 'pc';
+const pos = slots.map(s => ({x: dX(s), y: dY(s)}));
+let from = pos.map(p => ({...p})), to = pos.map(p => ({...p})), t0 = 0, dur = 1, anim = 0;
+
+const cost = sl => links.reduce((a, l) => {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const m of l.members) { const x = gx(sl[m]), y = gy(sl[m]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return a + l.weight * (x1 - x0 + y1 - y0);
+}, 0);
+const moodOf = (sl, i) => {
+  let s = 0, w = 0;
+  for (const k of linksOf[i]) { const l = links[k];
+    for (const m of l.members) if (m !== i) {
+      const d = Math.abs(gx(sl[m]) - gx(sl[i])) + Math.abs(gy(sl[m]) - gy(sl[i])) + (roomOf(gx(sl[m])) !== roomOf(gx(sl[i])) ? 3 : 0);
+      s += l.weight * d; w += l.weight; } }
+  const a = w ? s / w : 0;
+  return a <= 2 ? 'happy' : a <= 3.5 ? 'ok' : 'sad';
+};
+const c0 = F[0].cost, cPC = F[F.length - 1].cost, lb = D.lower_bound;
+
+/* ---------- drawing ---------- */
+let unit = 1;
+const size = () => {
+  unit = board.clientWidth / W;
+  const fs = Math.max(11, Math.min(16, unit * .2));
+  seatEls.forEach(e => { e.style.width = unit * .8 + 'px'; e.style.fontSize = fs + 'px';
+    e.querySelector('span').style.display = unit < 44 ? 'none' : ''; });
+  place();
+};
+const place = () => {
+  seatEls.forEach((e, i) => { const p = pos[i]; e.style.transform = `translate(${(p.x - .4) * unit}px, ${(p.y - .48) * unit}px)`; });
+  links.forEach((l, k) => {
+    let cx = 0, cy = 0; l.members.forEach(m => { cx += pos[m].x; cy += pos[m].y; });
+    cx /= l.members.length; cy /= l.members.length;
+    paths[k].setAttribute('d', l.members.length === 2
+      ? `M${pos[l.members[0]].x} ${pos[l.members[0]].y}L${pos[l.members[1]].x} ${pos[l.members[1]].y}`
+      : l.members.map(m => `M${pos[m].x} ${pos[m].y}L${cx} ${cy}`).join(''));
+  });
+};
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tick = now => {
+  const k = reduce ? 1 : Math.min(1, (now - t0) / dur), e = k * (2 - k);
+  pos.forEach((p, i) => { p.x = from[i].x + (to[i].x - from[i].x) * e; p.y = from[i].y + (to[i].y - from[i].y) * e; });
+  place();
+  anim = k < 1 ? requestAnimationFrame(tick) : 0;
+};
+const moveTo = (sl, ms) => {
+  slots = sl.slice();
+  from = pos.map(p => ({...p})); to = slots.map(s => ({x: dX(s), y: dY(s)}));
+  t0 = performance.now(); dur = ms; if (!anim) anim = requestAnimationFrame(tick);
+  panel();
+};
+
+/* ---------- side panel ---------- */
+const names = {'init:random': 'Random seating: total chaos', sa: 'Trying thousands of swaps, sometimes even bad ones (simulated annealing)',
+  greedy: 'Final touches: only swaps that help', hybrid: 'Guided swaps', eo: 'Moving the unhappiest first (extremal optimization)',
+  ism: 'Re-seating small groups perfectly', fdp: 'Pulling everyone towards their friends'};
+const stageText = () => mode === 'you' ? '<b>Your arrangement.</b> Click two people to swap them.'
+  : `<b>Step ${cur + 1} of ${F.length}.</b> ${esc(names[F[cur].stage] || F[cur].stage)}`;
+const smile = m => `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="${m === 'happy' ? '#f2b134' : m === 'ok' ? '#d9cbb0' : '#8fb4d9'}"/>${face(m)}</svg>`;
+const bar = (lab, v, cls) => `<div class="bar ${cls}"><span>${lab}</span><i><b style="width:${Math.max(1, 100 * v / c0)}%"></b></i><em>${Math.round(v)}</em></div>`;
+let focus = -1;
+const panel = () => {
+  const c = cost(slots);
+  document.getElementById('cost').textContent = Math.round(c);
+  document.getElementById('bars').innerHTML = bar('Random start', c0, '') + bar(mode === 'you' ? 'Yours' : 'Right now', c, 'now')
+    + bar("Computer's best", cPC, 'pc') + bar('Impossible to beat', lb, '');
+  const ms = D.people.map((_, i) => moodOf(slots, i));
+  seatEls.forEach((e, i) => e.querySelector('.m').setAttribute('d', mouth[ms[i]]));
+  const n = m => ms.filter(x => x === m).length;
+  document.getElementById('moods').innerHTML = ['happy', 'ok', 'sad'].map(m => `<div>${smile(m)}${n(m)}</div>`).join('');
+  let split = '';
+  if (rooms.length > 1) {
+    const sp = links.filter(l => l.weight >= 1 && new Set(l.members.map(m => roomOf(gx(slots[m])))).size > 1).length;
+    split = ` ${sp} friend group${sp === 1 ? ' is' : 's are'} split between classrooms.`;
+  }
+  document.getElementById('moodlab').textContent = `Happy, so-so and sad ${W_.who}: a face smiles when its friends are close by.${split}`;
+  document.getElementById('stage').innerHTML = stageText();
+  document.getElementById('t').value = cur;
+  const msg = document.getElementById('msg');
+  msg.textContent = mode !== 'you' ? '' : c < cPC ? `You beat the computer by ${Math.round(cPC - c)}!` : c === cPC ? 'A tie with the computer!' : `${Math.round(c - cPC)} more to go to match the computer.`;
+  detail();
+};
+const detail = () => {
+  const el = document.getElementById('detail'), i = focus;
+  lk.classList.toggle('focus', i >= 0);
+  paths.forEach((p, k) => p.classList.toggle('on', i >= 0 && linksOf[i].includes(k)));
+  if (i < 0) { el.innerHTML = `<h3>Point at someone</h3><p class="lab" style="margin:.3em 0 0">to see who they want to be near. Click two ${W_.who} to swap them and try to beat the computer.</p>`; return; }
+  const kind = {family: 'Family', "friends' trip": 'Came on holiday with', 'new friends': 'Made friends with', 'friend group': 'Friend group', 'best friends': 'Best friend', 'friends from another club': 'Friend from another club'};
+  el.innerHTML = `<h3>${esc(D.people[i])}</h3><p class="lab" style="margin:.2em 0 0">${camp ? 'The ' + esc(D.groups[D.group_of[i]]) + ' family' : esc(D.groups[D.group_of[i]]) + ' club'}</p><ul>`
+    + linksOf[i].filter(k => !/club$/.test(links[k].kind)).map(k => `<li>${esc(kind[links[k].kind] || links[k].kind)}: ${links[k].members.filter(m => m !== i).map(m => esc(D.people[m])).join(', ')}</li>`).join('') + '</ul>';
+};
+
+/* ---------- interaction ---------- */
+let playing = 0, sel = -1;
+const btn = document.getElementById('play'), range = document.getElementById('t');
+range.max = F.length - 1;
+const show = k => { cur = k; mode = 'pc'; clearSel(); moveTo(F[k].slots, 260); };
+const stop = () => { clearInterval(playing); playing = 0; btn.textContent = 'Play'; };
+const play = () => {
+  if (playing) return stop();
+  if (mode === 'you' || cur >= F.length - 1) show(0);
+  btn.textContent = 'Pause';
+  playing = setInterval(() => { if (cur >= F.length - 1) return stop(); cur++; mode = 'pc'; moveTo(F[cur].slots, 110); }, 120);
+};
+btn.addEventListener('click', play);
+document.getElementById('restart').addEventListener('click', () => { stop(); show(0); });
+range.addEventListener('input', () => { stop(); show(+range.value); });
+const clearSel = () => { if (sel >= 0) seatEls[sel].classList.remove('sel'); sel = -1; };
+seats.addEventListener('pointerover', e => { const s = e.target.closest('.seat'); if (s) { focus = +s.dataset.i; detail(); } });
+seats.addEventListener('pointerleave', () => { focus = sel; detail(); });
+seats.addEventListener('focusin', e => { const s = e.target.closest('.seat'); if (s) { focus = +s.dataset.i; detail(); } });
+seats.addEventListener('click', e => {
+  const s = e.target.closest('.seat'); if (!s) return;
+  stop();
+  const i = +s.dataset.i;
+  if (sel < 0) { sel = i; s.classList.add('sel'); focus = i; detail(); return; }
+  if (sel === i) { clearSel(); return; }
+  const nx = slots.slice(); [nx[sel], nx[i]] = [nx[i], nx[sel]];
+  clearSel(); mode = 'you'; focus = i; moveTo(nx, 350);
+});
+// clicking an empty desk / pitch moves the selected person there
+board.addEventListener('click', e => {
+  if (sel < 0 || e.target.closest('.seat')) return;
+  const r = board.getBoundingClientRect(), ux = (e.clientX - r.left) / unit, uy = (e.clientY - r.top) / unit - top;
+  const y = Math.floor(uy); if (y < 0 || y >= R) return;
+  let x = -1; for (let c = 0; c < C; c++) if (Math.abs(c + roomOf(c) * gap + .5 - ux) < .5) x = c;
+  if (x < 0) return;
+  const s = y * C + x; if (slots.includes(s)) return;
+  const nx = slots.slice(); nx[sel] = s; const who = sel; clearSel(); mode = 'you'; focus = who; moveTo(nx, 350);
+});
+
+/* ---------- explanation ---------- */
+document.getElementById('steps').innerHTML = [
+  ['Start anywhere', `Everybody gets a random ${W_.seat}. Friends end up far apart, so the total distance is huge.`],
+  ['Try lots of swaps', `The computer swaps two ${W_.who} and checks the score. Better? Keep it. Worse? Early on it sometimes keeps it anyway, like shaking a jar so everything settles, and less and less as it "cools down". This is simulated annealing.`],
+  ['Polish', 'At the end it only accepts swaps that help, until no single swap between neighbours can improve the plan.'],
+].map(([h, p]) => `<div class="card"><h3>${h}</h3><p>${p}</p></div>`).join('');
+document.getElementById('map').innerHTML = [
+  [`A ${W_.one}`, 'is a', 'logic cell: a tiny circuit on the chip'],
+  [`A ${W_.seat}`, 'is a', 'slot on the silicon grid'],
+  [camp ? 'A family or group of friends' : 'A group of friends', 'is a', 'net: a wire joining several cells'],
+  ['Distance between them', 'is', 'wire length: longer wires make chips slower, hotter and bigger'],
+  [`${N} ${W_.who}`, 'vs', 'millions of cells in a real chip, placed by algorithms like this one'],
+].map(r => `<div class="card">${r.map(t => `<span>${esc(t)}</span>`).join('')}</div>`).join('');
+
+new ResizeObserver(size).observe(board);
+size(); panel();
+}
+</script>
+</body>
+</html>

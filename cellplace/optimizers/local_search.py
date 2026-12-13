@@ -55,6 +55,7 @@ class ForceDirected(Optimizer):
                     cost.commit(delta, pending)
                     res.accepted += 1
             res.history.append((res.moves, cost.total))
+            self.notify(pl, cost.total)
             if cost.total > before - 1e-9:
                 break
         res.final_cost = cost.total
@@ -97,6 +98,7 @@ class GreedyNeighborSwap(Optimizer):
                     else:
                         pl.move(mover, old)
             res.history.append((res.moves, cost.total))
+            self.notify(pl, cost.total)
             if not improved:
                 break
         res.final_cost = cost.total

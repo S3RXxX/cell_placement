@@ -91,6 +91,7 @@ class ExtremalOptimization(Optimizer):
                 best, best_snap = cost.total, pl.snapshot()
             if it % log_every == 0:
                 res.history.append((res.moves, cost.total))
+                self.notify(pl, cost.total)
                 if self.max_seconds and time.perf_counter() - t0 > self.max_seconds:
                     break
         pl.restore(best_snap)

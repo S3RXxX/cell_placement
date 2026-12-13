@@ -90,6 +90,7 @@ class IndependentSetMatching(Optimizer):
                     cost.commit(delta, pending)
                     res.accepted += 1
             res.history.append((res.moves, cost.total))
+            self.notify(pl, cost.total)
             if before - cost.total < self.min_gain * before:
                 break
         res.final_cost = cost.total

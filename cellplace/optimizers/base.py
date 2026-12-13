@@ -26,9 +26,18 @@ class RunResult:
 
 
 class Optimizer(ABC):
-    """Improves a placement *in place*. The cost object is kept consistent with it."""
+    """Improves a placement *in place*. The cost object is kept consistent with it.
+
+    ``observer``: optional ``callable(stage_name, placement, cost)`` that the optimizer
+    calls now and then while it runs (e.g. once per temperature) to record progress;
+    it must not modify the placement."""
 
     name = "optimizer"
+    observer = None
+
+    def notify(self, pl: Placement, cost: float) -> None:
+        if self.observer is not None:
+            self.observer(self.name, pl, cost)
 
     @abstractmethod
     def run(self, pl: Placement, cost: HPWLCost, rng: random.Random) -> RunResult: ...

@@ -16,6 +16,23 @@ A pipeline is `initializer+stage+stage+...`. Every run reports the final HPWL, a
 trivial **lower bound** (each net alone in its smallest box) and, for generated
 netlists, the HPWL of the **planted reference** layout hidden by the generator.
 
+## Story mode (for non-technical audiences)
+
+The same engine, told with people: kids are cells, desks are slots, friend groups are
+nets (or campers, pitches and families). It writes one self-contained HTML page that
+animates the real run (random seating → simulated annealing → polish), shows a live
+score, happy/sad faces, and lets the viewer swap people to try to beat the computer.
+
+```
+python story.py classroom --kids 28                         # -> classroom.html
+python story.py classroom --kids 48 --classes 2 --out two_classes.html
+python story.py camping --people 60 --pipeline quadratic+sa+greedy
+```
+Ready-made pages are in `examples/`. Any pipeline works (`--pipeline`); progress is
+captured through the generic `observer` argument of `Pipeline.run`. Note that the
+classrooms are only distance on the grid: the optimiser has no extra penalty for
+splitting a friend group across rooms (the page reports how many get split).
+
 ## Algorithms
 
 **Initializers (global placement)**
@@ -52,7 +69,8 @@ Spreading/legalization (`initial.py`): `bands` (rows by y-rank, columns by x-ran
 | `mincut.py` | FM bipartitioning + recursive-bisection placer |
 | `proposers.py` | move = **cell selector × slot selector** (uniform / τ-EO ranked / mixed × random / window / ZFT / mixed) |
 | `optimizers/` | `sa.py`, `eo.py`, `local_search.py` (fdp, greedy), `ism.py` |
-| `pipeline.py`, `registry.py` | chain initializer + stages from `"quadratic+hybrid+ism"` strings |
+| `pipeline.py`, `registry.py` | chain initializer + stages from `"quadratic+hybrid+ism"` strings; `observer` hook for progress snapshots |
+| `stories.py`, `story_template.html` | classroom / camping scenarios and the animated HTML page (`story.py`) |
 
 ## Where to put your own ideas
 * **New move policy** → subclass `CellSelector` / `SlotSelector`.

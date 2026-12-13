@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import random
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Callable, Optional
 
 from .cost import HPWLCost
 from .initial import Initializer
@@ -28,7 +28,10 @@ class Pipeline:
     initializer: Initializer
     stages: list[Optimizer]
 
-    def run(self, nl: Netlist, rows: int, cols: int, seed: Optional[int] = None) -> PipelineResult:
+    def run(self, nl: Netlist, rows: int, cols: int, seed: Optional[int] = None,
+            observer: Optional[Callable[[str, Placement, float], None]] = None) -> PipelineResult:
+        """``observer(stage_name, placement, cost)`` is called after the initializer,
+        during the stages (as often as each optimizer reports) and after every stage."""
         import time
 
         t0 = time.perf_counter()
@@ -39,8 +42,16 @@ class Pipeline:
         out = PipelineResult(pl, init_cost)
         out.stages.append(RunResult(f"init:{self.initializer.name}", init_cost, init_cost,
                                     seconds=time.perf_counter() - t0))
+        if observer:
+            observer(f"init:{self.initializer.name}", pl, init_cost)
         for stage in self.stages:
-            r = stage.run(pl, cost, rng)
+            stage.observer = observer
+            try:
+                r = stage.run(pl, cost, rng)
+            finally:
+                stage.observer = None
+            if observer:
+                observer(stage.name, pl, cost.total)
             log.info("%s", r)
             out.stages.append(r)
         pl.validate()

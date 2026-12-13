@@ -110,6 +110,7 @@ class SimulatedAnnealing(Optimizer):
             res.accepted += acc
             rate = acc / tried if tried else 0.0
             res.history.append((res.moves, cost.total))
+            self.notify(pl, cost.total)
             improved = cost.total < best - 1e-9
             if improved:
                 best, best_snap = cost.total, pl.snapshot()

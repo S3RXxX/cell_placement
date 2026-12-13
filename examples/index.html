@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cell placement, told with people</title>
+<meta name="claude:search" content="A landing page for three animated demos that explain chip cell placement with everyday analogies: seating kids in one or two classrooms and pitching campers' tents. Each card opens a demo where a computer arranges people so friends end up close.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf7f0,#16140f);--ink:light-dark(#22201b,#f1ece2);--soft:light-dark(#6b6457,#b5ad9e);--card:light-dark(#fff,#221f19);--line:light-dark(#e6dccb,#3a352b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,system-ui,sans-serif}
+h1,h2{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.05;margin:0}
+header{background:#24463a;color:#f4f1e8;padding:clamp(28px,5vw,64px) max(5vw,16px)}
+header h1{font-size:clamp(32px,5vw,52px);max-width:18ch}
+header p{max-width:60ch;color:#d9e4dc;margin:.7em 0 0}
+main{max-width:1240px;margin:0 auto;padding:32px max(5vw,16px) 48px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+a.card{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:transform .15s}
+a.card:hover{transform:translateY(-3px)}a.card:focus-visible{outline:3px solid #e8553e;outline-offset:3px}
+.pic{height:150px;display:block;width:100%}
+.txt{padding:16px 20px 20px}.txt h2{font-size:24px;margin-bottom:6px}.txt p{margin:0;color:var(--soft)}
+footer{max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 40px;color:var(--soft);font-size:15px}
+footer a{color:inherit}
+@media(prefers-reduced-motion:reduce){a.card{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cell placement, told with people</h1>
+  <p>Chip designers must place millions of tiny circuits so that the ones wired together sit close by. It is the same puzzle as seating friends together. Pick a story, press play, and try to beat the computer.</p>
+</header>
+<main id="cards"></main>
+<footer>Part of a university project on cell placement (Algorithms for VLSI). Names and friendships in the demos are randomly generated sample data. <a href="https://github.com/S3RXxX/cell_placement">Source code</a>.</footer>
+<script>
+{
+const desk = (x, y, c) => `<rect x="${x - 14}" y="${y + 8}" width="28" height="8" rx="2" fill="#b98a55"/><circle cx="${x}" cy="${y}" r="10" fill="#ffd8b0"/><path d="M${x - 10} ${y - 1}Q${x} ${y - 16} ${x + 10} ${y - 1}Z" fill="${c}"/>`;
+const tent = (x, y, c) => `<polygon points="${x - 16},${y + 14} ${x},${y - 14} ${x + 16},${y + 14}" fill="${c}"/><polygon points="${x - 5},${y + 14} ${x},${y + 2} ${x + 5},${y + 14}" fill="#0005"/>`;
+const cs = ['#e8553e', '#2f7ed8', '#f2b134', '#3aa676', '#9b59b6', '#ef7fb0'];
+const grid = (f, cols, rows, dx, dy, ox, oy, groups) => { let s = ''; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) s += f(ox + c * dx, oy + r * dy, cs[groups(c, r)]); return s; };
+const pics = {
+  one: `<svg class="pic" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><rect width="320" height="150" fill="#ead7b5"/><rect x="100" y="8" width="120" height="22" rx="3" fill="#2c5345"/>${grid(desk, 6, 3, 44, 36, 50, 52, (c, r) => Math.floor(c / 2) + (r > 1 ? 3 : 0))}</svg>`,
+  two: `<svg class="pic" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><rect width="320" height="150" fill="#ead7b5"/><rect x="152" width="16" height="150" fill="#8a7f70"/><rect x="40" y="8" width="80" height="22" rx="3" fill="#2c5345"/><rect x="200" y="8" width="80" height="22" rx="3" fill="#2c5345"/>${grid(desk, 3, 3, 40, 36, 40, 52, (c, r) => r > 1 ? 1 : 0)}${grid(desk, 3, 3, 40, 36, 200, 52, (c, r) => c > 1 ? 3 : 2)}</svg>`,
+  camp: `<svg class="pic" viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice"><rect width="320" height="150" fill="#8fbf5a"/><rect width="320" height="30" fill="#4a9fd4"/>${grid(tent, 7, 3, 42, 36, 34, 56, (c, r) => Math.floor(c / 2) + (r === 2 ? 2 : 0))}</svg>`,
+};
+const demos = [
+  ['classroom.html', 'one', 'One classroom', '28 kids, their clubs and best friends. Watch a random seating plan turn into happy groups.'],
+  ['two_classes.html', 'two', 'Two classrooms', '48 kids shared between two rooms: which friends end up in the same class?'],
+  ['camping.html', 'camp', 'The campsite', '60 campers: families want their tents together, friends want to be neighbours.'],
+];
+document.getElementById('cards').innerHTML = demos.map(([href, p, h, t]) =>
+  `<a class="card" href="${href}">${pics[p]}<div class="txt"><h2>${h}</h2><p>${t}</p></div></a>`).join('');
+}
+</script>
+</body>
+</html>
