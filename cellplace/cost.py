@@ -23,9 +23,13 @@ class HPWLCost:
 
     def net_hpwl(self, ni: int, x: list[int], y: list[int]) -> float:
         pins = self.nl.nets[ni]
-        c = pins[0]
-        x0 = x1 = x[c]
-        y0 = y1 = y[c]
+        fb = self.nl.fbox[ni]
+        if fb is None:
+            c = pins[0]
+            x0 = x1 = x[c]
+            y0 = y1 = y[c]
+        else:
+            x0, x1, y0, y1 = fb
         for c in pins:
             xc, yc = x[c], y[c]
             if xc < x0: x0 = xc
@@ -59,7 +63,8 @@ class HPWLCost:
 
     def lower_bound(self, rows: int, cols: int) -> float:
         """Trivial lower bound: each net alone in its smallest possible bounding box.
-        A p-pin net needs a w x h box with w*h >= p, so HPWL >= min (w-1)+(h-1)."""
+        A p-pin net needs a w x h box with w*h >= p, so HPWL >= min (w-1)+(h-1).
+        Counts movable pins only (fixed pins could only make the true value larger)."""
         best: dict[int, int] = {}
         lb = 0.0
         for pins, w in zip(self.nl.nets, self.nl.weights):

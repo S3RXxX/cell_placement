@@ -10,7 +10,7 @@ from ..forces import zft_target
 from ..placement import Placement
 from ..proposers import (EORankedCell, MixedSlot, Proposer, RandomSlot, SearchContext,
                          SlotSelector, ZFTSlot)
-from .base import Optimizer, RunResult, try_move
+from .base import BestTracker, Optimizer, RunResult, try_move
 
 
 class ExtremalOptimization(Optimizer):
@@ -69,7 +69,7 @@ class ExtremalOptimization(Optimizer):
         ctx = SearchContext(pl, cost.nl, cost, rng)
         cells = EORankedCell(self.tau, self.refresh)
         proposer = Proposer(cells, self.slots)
-        best, best_snap = start, pl.snapshot()
+        tracker = BestTracker(pl, start)
         iters = int(self.iters_factor * pl.n)
         log_every = max(1, iters // 100)
         for it in range(iters):
@@ -83,19 +83,18 @@ class ExtremalOptimization(Optimizer):
                 if mv is None:
                     continue
                 cell, slot = mv
+            other = pl.cell_at[slot]
             _, delta, pending = try_move(pl, cost, cell, slot)
             cost.commit(delta, pending)  # EO: always accept
             res.moves += 1
             res.accepted += 1
-            if cost.total < best - 1e-9:
-                best, best_snap = cost.total, pl.snapshot()
+            tracker.moved((cell,) if other < 0 else (cell, other), cost.total)
             if it % log_every == 0:
                 res.history.append((res.moves, cost.total))
                 self.notify(pl, cost.total)
                 if self.max_seconds and time.perf_counter() - t0 > self.max_seconds:
                     break
-        pl.restore(best_snap)
-        cost.init(pl)
+        tracker.restore_best(cost)
         res.final_cost = cost.total
         res.seconds = time.perf_counter() - t0
         return res

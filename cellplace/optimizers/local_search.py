@@ -68,8 +68,11 @@ class GreedyNeighborSwap(Optimizer):
 
     name = "greedy"
 
-    def __init__(self, max_passes: int = 20, name: str = "greedy") -> None:
-        self.max_passes, self.name = max_passes, name
+    def __init__(self, max_passes: int = 20, min_rel_gain: float = 2e-3,
+                 name: str = "greedy") -> None:
+        # stop once a pass gains < min_rel_gain of the cost: on big netlists the tail of
+        # passes 5..20 gains ~0.1 % each while costing O(n) each
+        self.max_passes, self.min_rel_gain, self.name = max_passes, min_rel_gain, name
 
     def run(self, pl: Placement, cost: HPWLCost, rng: random.Random) -> RunResult:
         t0 = time.perf_counter()
@@ -79,6 +82,7 @@ class GreedyNeighborSwap(Optimizer):
         slots = list(range(pl.num_slots))
         for _ in range(self.max_passes):
             improved = False
+            before = cost.total
             rng.shuffle(slots)
             for s in slots:
                 x, y = s % cols, s // cols
@@ -99,7 +103,7 @@ class GreedyNeighborSwap(Optimizer):
                         pl.move(mover, old)
             res.history.append((res.moves, cost.total))
             self.notify(pl, cost.total)
-            if not improved:
+            if not improved or before - cost.total < self.min_rel_gain * before:
                 break
         res.final_cost = cost.total
         res.seconds = time.perf_counter() - t0

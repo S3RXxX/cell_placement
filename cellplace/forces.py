@@ -16,8 +16,11 @@ def zft_target(nl: Netlist, pl: Placement, cell: int) -> Optional[tuple[float, f
     x, y = pl.x, pl.y
     for ni in nl.cell_nets[cell]:
         pins = nl.nets[ni]
-        k = len(pins) - 1
-        ox = oy = 0
+        fx, fy, kf = nl.fsum[ni]
+        k = len(pins) - 1 + kf
+        if k == 0:
+            continue
+        ox, oy = fx, fy
         for c in pins:
             if c != cell:
                 ox += x[c]

@@ -37,7 +37,7 @@ class IndependentSetMatching(Optimizer):
         start = cost.init(pl)
         res = RunResult(self.name, start, start)
         nl, cols, rows, W = cost.nl, pl.cols, pl.rows, self.window
-        nets, weights, cell_nets = nl.nets, nl.weights, nl.cell_nets
+        nets, weights, cell_nets, fbox = nl.nets, nl.weights, nl.cell_nets, nl.fbox
 
         for _ in range(self.max_passes):
             before = cost.total
@@ -74,6 +74,9 @@ class IndependentSetMatching(Optimizer):
                     for ni in cell_nets[c]:
                         xs = [pl.x[p] for p in nets[ni] if p != c]
                         ys = [pl.y[p] for p in nets[ni] if p != c]
+                        fb = fbox[ni]
+                        if fb is not None:
+                            xs += fb[:2]; ys += fb[2:]
                         lx, hx, ly, hy = min(xs), max(xs), min(ys), max(ys)
                         row += weights[ni] * (np.maximum(hx, px) - np.minimum(lx, px)
                                               + np.maximum(hy, py) - np.minimum(ly, py))

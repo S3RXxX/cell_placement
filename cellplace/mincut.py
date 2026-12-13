@@ -15,6 +15,7 @@ level. A leaf region (one slot) receives its single cell.
 from __future__ import annotations
 
 import heapq
+import math
 import random
 from collections import deque
 
@@ -25,16 +26,29 @@ from .placement import Placement
 
 def fm_bipartition(cells: list[int], side: dict[int, int], nl: Netlist,
                    fixed: dict[int, tuple[int, int]], lo: int, hi: int,
-                   rng: random.Random, max_passes: int = 8) -> dict[int, int]:
+                   rng: random.Random, max_passes: int = 8, temp0: float = 0.0,
+                   cooling: float = 0.8, anneal_passes: int = 20) -> dict[int, int]:
     """Improve the 0/1 assignment ``side`` of ``cells`` with FM passes.
 
     ``fixed[ni] = (f0, f1)``: number of terminals of net ni fixed on side 0 / side 1.
     The size of side 0 must stay within [lo, hi]. Returns the improved assignment.
+
+    Annealed FM (``temp0 > 0``, in units of the mean net weight): for up to
+    ``anneal_passes`` passes with temperature T = temp0 * cooling^k,
+      * move selection is a Boltzmann sample, P(cell) ~ exp(gain / T) over the free
+        cells (Gumbel-max trick on the gain heap: priority = gain/T + Gumbel noise);
+      * the pass keeps a prefix of its move sequence sampled with
+        P(prefix) ~ exp(cumulative gain / T), instead of the best prefix.
+    So a pass may end *worse* than it started, which lets the partition leave the local
+    minimum classic FM gets stuck in. The best partition ever seen is kept, and classic
+    (T = 0) FM passes finish from it. temp0 = 0 is exactly classic FM.
     """
     cellset = set(side)
     nets_of = {c: nl.cell_nets[c] for c in cells}
     local_nets = {ni for c in cells for ni in nets_of[c]}
     w = nl.weights
+    wmean = (sum(w[ni] for ni in local_nets) / len(local_nets)) if local_nets else 1.0
+    log, rand = math.log, rng.random
 
     def counts():
         cnt = {}
@@ -58,49 +72,83 @@ def fm_bipartition(cells: list[int], side: dict[int, int], nl: Netlist,
                 g -= w[ni]          # net becomes cut
         return g
 
+    def prio(g, T):
+        if T <= 0:
+            return -g, rand()
+        return -(g / T - log(-log(rand() or 1e-300))), 0.0
+
+    T = temp0 * wmean
+    annealed = 0
+    cur_cut, best_cut, best_side = 0.0, 0.0, dict(side)   # cut relative to the start
     size0 = sum(1 for c in cells if side[c] == 0)
-    for _ in range(max_passes):
+    classic = 0
+    while True:
+        if T <= 0:
+            if classic >= max_passes:
+                break
+            classic += 1
         cnt = counts()
         locked: set[int] = set()
-        heap = [(-gain(c, cnt), rng.random(), c) for c in cells]
+        g_now = {c: gain(c, cnt) for c in cells}
+        heap = [(*prio(g, T), c, g) for c, g in g_now.items()]
         heapq.heapify(heap)
-        cur_gain, best_gain, moves, best_len = 0.0, 0.0, [], 0
-        g_now = {c: -g for g, _, c in heap}
+        cum, moves, cums = 0.0, [], [0.0]
         while heap:
-            ng, _, c = heapq.heappop(heap)
-            if c in locked or -ng != g_now[c]:
+            _, _, c, g = heapq.heappop(heap)
+            if c in locked or g != g_now[c]:
                 continue                      # stale heap entry
             s = side[c]
             new0 = size0 - 1 if s == 0 else size0 + 1
             if not (lo <= new0 <= hi):
                 continue                      # would break balance; skip this pass
-            # move c
             locked.add(c)
-            cur_gain += g_now[c]
+            cum += g
             side[c] = 1 - s
             size0 = new0
             moves.append(c)
+            cums.append(cum)
             touched = set()
             for ni in nets_of[c]:
                 a = cnt[ni]
                 a[s] -= 1
                 a[1 - s] += 1
-                for p in nl.nets[ni]:
-                    if p in cellset and p not in locked:
-                        touched.add(p)
+                # pin gains of this net only change if a side count passed 0/1/2
+                if a[1 - s] <= 2 or a[s] <= 1:
+                    for p in nl.nets[ni]:
+                        if p in cellset and p not in locked:
+                            touched.add(p)
             for p in touched:
-                g = gain(p, cnt)
-                if g != g_now[p]:
-                    g_now[p] = g
-                    heapq.heappush(heap, (-g, rng.random(), p))
-            if cur_gain > best_gain + 1e-12:
-                best_gain, best_len = cur_gain, len(moves)
-        # roll back to the best prefix of the pass
-        for c in moves[best_len:]:
+                gp = gain(p, cnt)
+                if gp != g_now[p]:
+                    g_now[p] = gp
+                    heapq.heappush(heap, (*prio(gp, T), p, gp))
+        # which prefix of the pass to keep
+        if T > 0:
+            top = max(cums)
+            ws = [math.exp((x - top) / T) for x in cums]
+            keep = rng.choices(range(len(cums)), ws)[0]
+        else:
+            keep = max(range(len(cums)), key=lambda i: (cums[i] > 1e-12, cums[i], -i))
+            if cums[keep] <= 1e-12:
+                keep = 0
+        for c in moves[keep:]:
             side[c] = 1 - side[c]
             size0 += 1 if side[c] == 0 else -1
-        if best_gain <= 1e-12:
+        cur_cut -= cums[keep]
+        if cur_cut < best_cut - 1e-12:
+            best_cut, best_side = cur_cut, dict(side)
+        if T > 0:
+            annealed += 1
+            T *= cooling
+            if annealed >= anneal_passes:
+                T = 0.0
+                side.update(best_side)        # finish classic FM from the best seen
+                cur_cut = best_cut
+                size0 = sum(1 for c in cells if side[c] == 0)
+        elif keep == 0:
             break
+    if best_cut < cur_cut - 1e-12:
+        side.update(best_side)
     return side
 
 
@@ -131,11 +179,39 @@ def bfs_order(cells: list[int], nl: Netlist, rng: random.Random) -> list[int]:
     return order
 
 
+def cut_weight(cells: list[int], side: dict[int, int], nl: Netlist,
+               fixed: dict[int, tuple[int, int]]) -> float:
+    """Weighted number of nets of ``cells`` that have pins (or fixed terminals) on
+    both sides of the cut."""
+    total, seen = 0.0, set()
+    for c in cells:
+        for ni in nl.cell_nets[c]:
+            if ni in seen:
+                continue
+            seen.add(ni)
+            f0, f1 = fixed.get(ni, (0, 0))
+            a = [f0, f1]
+            for p in nl.nets[ni]:
+                if p in side:
+                    a[side[p]] += 1
+            if a[0] and a[1]:
+                total += nl.weights[ni]
+    return total
+
+
 class MinCutInitializer(Initializer):
     """Recursive-bisection min-cut placement.
 
     balance : allowed deviation (fraction of the region's cells) from the
               capacity-proportional split; uses the free slots as slack.
+    trials  : randomised best-of-K: every cut is attempted ``trials`` times from
+              independently perturbed seeds and the smallest cut is kept
+    noise   : seed perturbation for trials > 1 (quadratic seed: Gaussian noise of
+              ``noise`` x region size on the coordinates; bfs: random BFS root;
+              random: a fresh shuffle)
+    anneal  : annealed FM start temperature (units of mean net weight); 0 = classic FM
+    cooling, anneal_passes : annealing schedule of every bisection
+    anneal_min : only regions with at least this many cells are annealed
     seed    : how each bisection is initialised before FM refines it:
               "random"    - random split (classic min-cut placement);
               "bfs"       - split a BFS ordering of the region (contiguous halves);
@@ -146,12 +222,21 @@ class MinCutInitializer(Initializer):
     name = "mincut"
 
     def __init__(self, balance: float = 0.05, passes: int = 20, terminal_prop: bool = True,
-                 seed: str = "random"):
+                 seed: str = "random", trials: int = 1, noise: float = 0.15,
+                 anneal: float = 0.0, cooling: float = 0.8, anneal_passes: int = 20,
+                 anneal_min: int = 0):
         if seed not in ("random", "bfs", "quadratic"):
             raise ValueError("seed must be 'random', 'bfs' or 'quadratic'")
         self.balance, self.passes, self.terminal_prop, self.seed = balance, passes, terminal_prop, seed
+        self.trials, self.noise = max(1, trials), noise
+        self.anneal, self.cooling, self.anneal_passes = anneal, cooling, anneal_passes
+        self.anneal_min = anneal_min
         if seed != "random":
             self.name = "mincut-" + seed
+        if self.trials > 1:
+            self.name += f"x{self.trials}"
+        if anneal > 0:
+            self.name += "-annealed"
 
     def build(self, nl, rows, cols, rng):
         n = nl.num_cells
@@ -195,14 +280,6 @@ class MinCutInitializer(Initializer):
             lo = min(lo, hi)
             target = min(hi, max(lo, target))
 
-            # initial split: by the seed key along the cut axis (random, or analytical)
-            if self.seed == "bfs":
-                order = bfs_order(cells, nl, rng)
-            else:
-                key = kx if vertical else ky
-                order = sorted(cells, key=key.__getitem__)
-            side = {c: (0 if i < target else 1) for i, c in enumerate(order)}
-
             fixed: dict[int, tuple[int, int]] = {}
             if self.terminal_prop:
                 cellset = set(cells)
@@ -215,8 +292,37 @@ class MinCutInitializer(Initializer):
                             if p not in cellset:
                                 if pos[p] < cut: f0 += 1
                                 elif pos[p] > cut: f1 += 1
+                        for fp in nl.fixed[ni]:      # pads: compare with the cut line
+                            v = fp[0] if vertical else fp[1]
+                            if v < cut - 0.5: f0 += 1
+                            elif v > cut - 0.5: f1 += 1
                         fixed[ni] = (f0, f1)
-            side = fm_bipartition(cells, side, nl, fixed, lo, hi, rng, self.passes)
+            span = (x1 - x0) if vertical else (y1 - y0)
+            best_cut, side = None, None
+            for t in range(self.trials):
+                # initial split: by the seed key along the cut axis
+                if self.seed == "bfs":
+                    order = bfs_order(cells, nl, rng)
+                else:
+                    key = kx if vertical else ky
+                    if t == 0:
+                        order = sorted(cells, key=key.__getitem__)
+                    elif self.seed == "quadratic":
+                        sig = self.noise * span
+                        order = sorted(cells, key=lambda c: key[c] + rng.gauss(0, sig))
+                    else:
+                        order = cells[:]
+                        rng.shuffle(order)
+                cand = {c: (0 if i < target else 1) for i, c in enumerate(order)}
+                cand = fm_bipartition(cells, cand, nl, fixed, lo, hi, rng, self.passes,
+                                      self.anneal if k >= self.anneal_min else 0.0,
+                                      self.cooling, self.anneal_passes)
+                if self.trials == 1:
+                    side = cand
+                    break
+                cut = cut_weight(cells, cand, nl, fixed)
+                if best_cut is None or cut < best_cut:
+                    best_cut, side = cut, cand
             a = [c for c in cells if side[c] == 0]
             b = [c for c in cells if side[c] == 1]
             for part, (rx0, rx1, ry0, ry1) in ((a, ra), (b, rb)):

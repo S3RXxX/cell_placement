@@ -56,6 +56,15 @@ class Placement:
             self.x[other], self.y[other] = old % cols, old // cols
         return other
 
+    def place_cells(self, cells, slots) -> None:
+        """Move ``cells`` to ``slots`` at once (a permutation of a region). Every target
+        slot must be empty or currently held by one of ``cells``."""
+        for c in cells:
+            self.cell_at[self.slot_of[c]] = -1
+        for c, s in zip(cells, slots):
+            assert self.cell_at[s] < 0, "target slot held by a cell outside the group"
+            self.assign(c, s)
+
     def slot_at(self, x: int, y: int) -> int:
         return y * self.cols + x
 
